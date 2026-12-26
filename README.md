@@ -2,7 +2,7 @@
 
 Ziehe dein eigenes Kätzchen groß, in 3D oder gezeichnet in 2D.
 
-**Spielen:** https://artanh.github.io/katzensimulator/
+**Spielen:** https://nicolax67.github.io/katzensimulator/
 
 - Katzen selbst gestalten und direkt bemalen
 - Füttern, Wasser geben, schlafen legen, spielen, bürsten, streicheln, Klo säubern
