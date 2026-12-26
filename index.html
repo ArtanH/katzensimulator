@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Katzensimulator</title>
+<meta name="claude:search" content="Ein Katzensimulator auf Deutsch: Man gestaltet und bemalt eigene Katzen und zieht sie vom Baby bis zur erwachsenen Katze groß. Futter, Wasser, Schlaf, Spielen, Bürsten und Streicheln halten sie gesund; wer sie vernachlässigt, verliert sie. Gemütliches Zimmer mit fluffigen Katzen, umschaltbar zwischen 3D und gezeichnetem 2D. Haustier-Spiel im Stil eines virtuellen Haustiers oder Tamagotchi.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+@font-face{font-family:Fredoka;src:url(lib/fredoka-latin-wght-normal.woff2) format("woff2");font-weight:300 700;font-display:swap}
+:root{color-scheme:light;--ink:#2a1a33;--soft:#6b5a73;--panel:#fff;--tint:#f3edf5;--acc:#d92f62;--wall:#1f7a80;--sun:#ffc64a}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0}
+body{background:var(--wall);color:var(--ink);font:500 16px/1.4 Fredoka,"Trebuchet MS",sans-serif;overflow:hidden;display:flex;-webkit-user-select:none;user-select:none}
+[hidden]{display:none!important}
+button,input,select{font:inherit;color:inherit}
+button{border:0;background:none;cursor:pointer;touch-action:manipulation}
+:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
+svg{display:block;fill:currentColor}
+#stage{position:relative;flex:1;height:100%}
+#view{position:absolute;inset:0;width:100%;height:100%;touch-action:none;display:block}
+#load{position:absolute;inset:0;display:grid;place-content:center;text-align:center;color:#fff;font-size:20px;background:var(--wall);z-index:9;padding:16px}
+#load h1{font-size:clamp(34px,8vw,52px);line-height:1.05;margin:0 0 8px;font-weight:600}
+
+#top{position:absolute;inset:12px 12px auto;display:flex;gap:10px;align-items:flex-start;pointer-events:none}
+#top>*{pointer-events:auto}
+#card{background:var(--panel);border-radius:20px;padding:10px 16px 12px;width:230px;box-shadow:0 4px 0 #0003}
+#card h1{font-size:23px;line-height:1.1;margin:0;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#card p{margin:2px 0 7px;font-size:14px;color:var(--soft)}
+.bar{height:9px;border-radius:9px;background:#e2d8e6;overflow:hidden}
+.bar i{display:block;height:100%;width:0;border-radius:9px;background:var(--acc);transition:width .4s}
+#tools{margin-left:auto;display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+.pill{height:46px;min-width:46px;border-radius:23px;background:var(--panel);display:flex;align-items:center;justify-content:center;gap:7px;padding:0 13px;box-shadow:0 4px 0 #0003;font-weight:600}
+.pill svg{width:22px;height:22px}
+#dim{padding:4px}
+#dim span{border-radius:19px;height:38px;padding:0 12px;display:grid;place-items:center}
+#dim[aria-pressed=false] span:first-child,#dim[aria-pressed=true] span:last-child{background:var(--acc);color:#fff}
+#cats{position:absolute;left:12px;top:108px;display:flex;flex-direction:column;gap:8px}
+#cats button{width:50px;height:50px;border-radius:50%;background:#fffd;display:grid;place-items:center;border:3px solid transparent;position:relative}
+#cats button[aria-pressed=true]{border-color:var(--sun);background:#fff}
+#cats svg{width:34px;height:34px}
+#cats .sos::after{content:"";position:absolute;right:-2px;top:-2px;width:15px;height:15px;border-radius:50%;background:var(--acc);border:2px solid #fff}
+
+#dock{position:absolute;inset:auto 0 0;padding:0 12px max(12px,env(safe-area-inset-bottom));display:grid;justify-items:center;gap:8px;pointer-events:none}
+#dock>*{pointer-events:auto}
+#acts{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:4px;width:min(100%,800px);background:var(--panel);border-radius:24px;padding:8px;box-shadow:0 4px 0 #0003}
+#acts button{border-radius:17px;padding:8px 4px 9px;display:grid;justify-items:center;gap:3px;font-size:14px}
+#acts button:hover{background:var(--tint)}
+#acts button[aria-pressed=true]{background:var(--ink);color:#fff}
+#acts svg{width:29px;height:29px}
+#acts .bar{width:min(58px,82%);height:7px}
+#acts .low .bar i{background:#e8501f}
+#acts .bar i{background:#2b9a66}
+#acts .bar.none{visibility:hidden}
+#pop{display:flex;flex-wrap:wrap;justify-content:center;gap:6px;background:var(--ink);color:#fff;border-radius:20px;padding:8px;max-width:100%;align-items:center}
+#pop button{min-height:44px;padding:6px 14px;border-radius:14px;background:#ffffff1f}
+#pop button:hover,#pop button[aria-pressed=true]{background:var(--sun);color:var(--ink)}
+#pop small{font-size:13px;opacity:.85}
+#pop p{margin:0;padding:0 10px}
+#toast{background:var(--sun);border-radius:16px;padding:9px 18px;font-weight:600;text-align:center;max-width:100%}
+#say{position:absolute;left:0;top:0;background:#fff;border-radius:18px;padding:7px 14px;font-size:15px;white-space:nowrap;pointer-events:none;will-change:transform}
+#say::after{content:"";position:absolute;left:50%;bottom:-7px;width:16px;height:16px;margin-left:-8px;background:#fff;transform:rotate(45deg);border-radius:3px;z-index:-1}
+
+#panel{width:360px;height:100%;background:var(--panel);display:flex;flex-direction:column;z-index:3}
+#panel header{padding:16px 18px 10px;display:grid;gap:10px}
+#panel h2{margin:0;font-size:25px;line-height:1.1;font-weight:600}
+#tabs{display:flex;gap:4px;background:var(--tint);border-radius:15px;padding:4px}
+#tabs button{flex:1;min-height:42px;border-radius:12px;font-size:15px;padding:0 4px}
+#tabs button[aria-selected=true]{background:var(--ink);color:#fff}
+#body{flex:1;overflow-y:auto;padding:4px 18px 16px;display:grid;gap:16px;align-content:start}
+#body h3{margin:0 0 7px;font-size:16px;font-weight:600}
+#body p{margin:0;color:var(--soft);font-size:15px}
+.row{display:flex;flex-wrap:wrap;gap:7px;align-items:center}
+.opt{min-height:44px;padding:4px 14px;border-radius:14px;background:var(--tint)}
+.opt[aria-pressed=true]{background:var(--ink);color:#fff}
+.opt:disabled{opacity:.45;cursor:default}
+.sw{width:38px;height:38px;border-radius:50%;box-shadow:inset 0 0 0 2px #0002;position:relative;flex:none}
+.sw[aria-pressed=true]{box-shadow:0 0 0 3px #fff,0 0 0 6px var(--acc)}
+label.sw{overflow:hidden;background:conic-gradient(#f44,#fc3,#4c5,#3bd,#54e,#e4b,#f44);cursor:pointer}
+label.sw input{position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer}
+input[type=text]{width:100%;height:46px;border-radius:14px;border:2px solid #d9cddd;background:#fff;padding:0 14px;font-size:17px;user-select:text;-webkit-user-select:text}
+input[type=range]{width:100%;height:34px;accent-color:var(--acc);margin:0}
+#panel footer{padding:12px 18px max(14px,env(safe-area-inset-bottom));display:flex;gap:8px}
+.go{flex:1;min-height:50px;border-radius:17px;background:var(--acc);color:#fff;font-weight:600;font-size:18px}
+.item{display:flex;align-items:center;gap:10px;background:var(--tint);border-radius:16px;padding:9px 9px 9px 15px}
+.item span{flex:1}.item .opt{background:#fff}.item .opt[aria-pressed=true]{background:var(--ink)}
+
+#bye{position:absolute;inset:0;z-index:4;display:flex;align-items:flex-start;justify-content:center;padding:7vh 16px 16px;background:linear-gradient(#1c1430e6 32%,#1c143000 55%);color:#fff;text-align:center}
+#bye div{max-width:440px;display:grid;gap:12px;justify-items:center}
+#bye h2{margin:0;font-size:clamp(28px,6vw,40px);line-height:1.05;font-weight:600}#bye p{margin:0;font-size:17px}
+#bye .go{flex:none;padding:0 26px}
+#card.weak{background:#ffe3dc}#card.weak p{color:#a52a08}
+@media(max-width:760px){
+ body{flex-direction:column}
+ #stage{height:auto;flex:1 1 0}
+ #panel{width:100%;height:52%;border-radius:22px 22px 0 0;margin-top:-20px}
+ #panel header{padding:12px 16px 8px;gap:8px}#panel h2{font-size:21px}
+ #body{padding:4px 16px 12px;gap:13px}#panel footer{padding:8px 16px 12px}
+ #acts{grid-template-columns:repeat(4,minmax(0,1fr));gap:2px;padding:6px}
+ #acts button{padding:6px 2px 7px}#acts svg{width:25px;height:25px}
+}
+@media(max-width:560px){
+ #top{inset:8px 8px auto;gap:6px}#card{width:auto;flex:1;padding:8px 13px 10px}
+ #card h1{font-size:19px}#card p{font-size:13px}
+ #tools{gap:5px;flex:none;max-width:158px}.pill{height:44px;min-width:44px;padding:0 10px}
+ #dim span{padding:0 9px;height:36px}#cats{left:8px;top:104px}#cats button{width:46px;height:46px}
+}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<main id="stage">
+  <canvas id="view" aria-label="Zimmer mit deinen Katzen. Ziehe über die Katze, um sie zu streicheln."></canvas>
+  <div id="top">
+    <section id="card"><h1 id="cname"></h1><p id="cage"></p><div class="bar" role="img" aria-label="Wachstum"><i id="grow"></i></div></section>
+    <div id="tools">
+      <button class="pill" id="room" aria-label="Zimmer und Laden, deine Pfötchen"><svg viewBox="0 0 24 24"><use href="#i-paw"/></svg><span id="paws">0</span></button>
+      <button class="pill" id="dim" aria-label="2D-Modus" aria-pressed="false"><span>3D</span><span>2D</span></button>
+      <button class="pill" id="snd" aria-label="Ton" aria-pressed="true"><svg viewBox="0 0 24 24"><use id="sndi" href="#i-on"/></svg></button>
+    </div>
+  </div>
+  <nav id="cats" aria-label="Deine Katzen"></nav>
+  <div id="say" hidden></div>
+  <div id="dock">
+    <div id="toast" role="status" hidden></div>
+    <div id="pop" hidden></div>
+    <div id="acts"></div>
+  </div>
+  <section id="bye" role="alertdialog" aria-labelledby="byet" hidden><div><h2 id="byet"></h2><p id="byep"></p><button class="go" id="byeb">Abschied nehmen</button></div></section>
+  <div id="load"><h1>Katzensimulator</h1><span id="loadt">Die Katze wacht gerade auf …</span></div>
+</main>
+<aside id="panel" hidden>
+  <header><h2 id="ptitle"></h2><div id="tabs" role="tablist"></div></header>
+  <div id="body"></div>
+  <footer id="pfoot"></footer>
+</aside>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<symbol id="i-food" viewBox="0 0 24 24"><path d="M2 12h20l-2.2 7.2a2 2 0 0 1-2 1.3H6.200a2 2 0 0 1-2-1.300z"/><path d="M5 10.500c.5-3 2.5-4 4-3.5.8-2 4-2.5 5.3-.5 2.5-.6 4.4 1.2 4.7 4z" opacity=".55"/></symbol>
+<symbol id="i-water" viewBox="0 0 24 24"><path d="M12 2c4 5 7 8.5 7 12.500a7 7 0 0 1-14 0C5 10.5 8 7 12 2zm-3.5 12a1 1 0 0 0-1 1c.2 2.2 1.7 3.8 3.8 4a1 1 0 0 0 .2-2c-1.2-.2-1.9-1-2-2.100a1 1 0 0 0-1-.9z"/></symbol>
+<symbol id="i-sleep" viewBox="0 0 24 24"><path d="M20.5 15A9 9 0 1 1 9.5 3a7.5 7.5 0 0 0 11 12z"/><path d="M15 3h6v1.800l-3.4 3.700H21v2h-6V8.700L18.4 5H15z" opacity=".6"/></symbol>
+<symbol id="i-play" viewBox="0 0 24 24"><path d="M3.2 21.8 2 20.6 12.5 10l1.3 1.300z"/><path d="M11 12.800C9.5 7 13 2.5 22 2c-.3 9-5 12.6-11 10.800z" opacity=".75"/></symbol>
+<symbol id="i-brush" viewBox="0 0 24 24"><path d="M3 5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M5 14h2v6H5zm4 0h2v7H9zm4 0h2v7h-2zm4 0h2v6h-2z" opacity=".6"/></symbol>
+<symbol id="i-pet" viewBox="0 0 24 24"><path d="M12 21C5 16 2 12.5 2 8.500A5.3 5.3 0 0 1 12 6a5.3 5.3 0 0 1 10 2.500c0 4-3 7.5-10 12.500z"/></symbol>
+<symbol id="i-box" viewBox="0 0 24 24"><path d="M2 12h20l-1.5 7a2 2 0 0 1-2 1.600h-13a2 2 0 0 1-2-1.600z"/><path d="M4 10c2-2 4-1 5-2.500S13 6 14 7.500s4 .5 6 2.500z" opacity=".55"/><path d="m15 2 2 1-2 5-2-1z"/></symbol>
+<symbol id="i-paint" viewBox="0 0 24 24"><path d="M12 2.500a9.5 9.5 0 0 0 0 19c1.7 0 2.3-1.2 1.8-2.5-.6-1.5.3-2.8 2-2.800H18c2.2 0 3.5-1.6 3.5-4 0-5.5-4.3-9.7-9.5-9.700zM6.5 13a1.6 1.6 0 1 1 0-3.2 1.6 1.6 0 0 1 0 3.200zm3-4.500a1.6 1.6 0 1 1 0-3.2 1.6 1.6 0 0 1 0 3.200zm5 0a1.6 1.6 0 1 1 0-3.2 1.6 1.6 0 0 1 0 3.200zm3.3 4a1.6 1.6 0 1 1 0-3.2 1.6 1.6 0 0 1 0 3.200z"/></symbol>
+<symbol id="i-paw" viewBox="0 0 24 24"><path d="M12 11.500c3 0 6 4 6 6.8 0 2-1.5 2.7-3 2.7-1.2 0-2-.6-3-.6s-1.8.6-3 .6c-1.5 0-3-.7-3-2.7 0-2.8 3-6.8 6-6.800z"/><ellipse cx="4.2" cy="11" rx="2.1" ry="2.8"/><ellipse cx="9" cy="6" rx="2.2" ry="3"/><ellipse cx="15" cy="6" rx="2.2" ry="3"/><ellipse cx="19.8" cy="11" rx="2.1" ry="2.8"/></symbol>
+<symbol id="i-on" viewBox="0 0 24 24"><path d="M3 9v6h4l6 5V4L7 9z"/><path d="M15.5 8.500a5 5 0 0 1 0 7M18 5.500a9 9 0 0 1 0 13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+<symbol id="i-off" viewBox="0 0 24 24"><path d="M3 9v6h4l6 5V4L7 9z"/><path d="m16 9 5 6m0-6-5 6" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+<symbol id="i-plus" viewBox="0 0 24 24"><path d="M10.5 4h3v6.500H20v3h-6.500V20h-3v-6.500H4v-3h6.500z"/></symbol>
+</defs></svg>
+<script src="lib/three.min.js"></script>
+<script src="cat.js"></script>
+<script src="room.js"></script>
+<script src="game.js"></script>
+</body>
+</html>
